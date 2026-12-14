@@ -30,3 +30,7 @@ Beginner-level workflow automation project.
 
 ## Note
 This version uses sample news data. Live news fetching is not implemented.
+
+## Workflow Screenshot
+
+![Daily News Summarizer Workflow](workflow.png)
