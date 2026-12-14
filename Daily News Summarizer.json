@@ -1,0 +1,135 @@
+{
+  "name": "Daily News Summarizer",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "7f813c44-b6cd-4d02-b0ca-16abf2b6ed92",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sample news for testing. Replace or extend these items with your own headlines.\nconst news = [\n  { headline: 'Government Announces New National Digital Infrastructure Policy', description: 'The central government unveiled a national policy to expand high-speed internet to all villages by 2028. The plan includes a budget of 50,000 crore and partnerships with state governments. Officials say it will create thousands of jobs.' },\n  { headline: 'Tech Giant Launches Affordable AI Smartphone', description: 'A leading technology company launched a budget smartphone with built-in AI features for students and small businesses. The phone supports regional languages and offline voice assistance. It goes on sale next week.' },\n  { headline: 'National Cricket Team Wins Series Against Australia', description: 'The national cricket team won the five-match series 3-1 after a thrilling final match. The captain scored a century in the decider. Fans celebrated across the country.' },\n  { headline: 'Stock Market Hits Record High as Investors Cheer Earnings', description: 'The stock market closed at a record high today, driven by strong quarterly earnings from banks and IT companies. Analysts expect continued growth. Foreign investment also rose sharply.' },\n  { headline: 'New Scholarship Program Supports 1 Lakh Students', description: 'The education ministry launched a scholarship program for 1 lakh students from low-income families. Students in schools and colleges can apply online until March. The scholarship covers tuition and books.' },\n  { headline: 'Startup Raises Funding to Build Electric Buses', description: 'An electric vehicle startup raised 500 crore in new funding from investors. The company plans to build electric buses for city transport. Production is expected to start next year.' },\n  { headline: 'Universities to Offer Courses in Artificial Intelligence', description: 'Several universities will introduce degree courses in artificial intelligence and data science. The courses aim to prepare students for future tech jobs. Admissions open in June.' },\n  { headline: 'Parliament Passes Bill to Simplify Tax Filing', description: 'Parliament passed a new bill that simplifies income tax filing for citizens and small businesses. The law reduces paperwork and introduces pre-filled returns. It takes effect from April.' },\n  { headline: 'Local Football Club Reaches National League Final', description: 'A local football club reached the national league final for the first time in its history. The team won the semi-final on penalties. The final will be played this weekend.' },\n  { headline: 'Cybersecurity Alert Issued for Online Banking Users', description: 'Experts issued a cybersecurity alert after a rise in phishing attacks targeting online banking users. People are advised not to click unknown links. Banks are adding extra security checks.' },\n];\n\nreturn news.map((item) => ({ json: item }));"
+      },
+      "id": "59070b5e-b07b-4b42-84e9-1026542de48a",
+      "name": "Sample News Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Rule-based categorization: each category has keywords; the category with the most matches wins.\nconst categories = {\n  Technology: ['tech', 'ai', 'artificial intelligence', 'smartphone', 'internet', 'digital', 'cyber', 'software', 'data', 'app', 'electric'],\n  Education: ['education', 'school', 'student', 'university', 'universities', 'college', 'scholarship', 'course', 'admission', 'degree'],\n  Business: ['market', 'stock', 'investor', 'funding', 'startup', 'company', 'earnings', 'bank', 'economy', 'crore'],\n  Sports: ['cricket', 'football', 'match', 'team', 'league', 'series', 'tournament', 'captain', 'final', 'olympic'],\n  Government: ['government', 'parliament', 'policy', 'bill', 'law', 'ministry', 'minister', 'official', 'tax', 'national policy'],\n};\n\n// Words that suggest a story affects many people. Used to score importance.\nconst impactWords = ['national', 'government', 'record', 'policy', 'law', 'bill', 'all', 'citizens', 'lakh', 'crore', 'alert', 'students', 'jobs', 'country'];\n\nfunction countMatches(text, words) {\n  let count = 0;\n  for (const word of words) {\n    if ((' ' + text + ' ').includes(' ' + word)) count++;\n  }\n  return count;\n}\n\nfunction makeSummary(description) {\n  // Use the first sentence and keep it short (max 20 words).\n  const firstSentence = description.split('. ')[0].replace(/[.]$/, '');\n  const words = firstSentence.split(' ');\n  const short = words.length > 20 ? words.slice(0, 20).join(' ') + '...' : firstSentence + '.';\n  return short;\n}\n\nreturn $input.all().map((item) => {\n  const { headline, description } = item.json;\n  const text = (headline + ' ' + description).toLowerCase();\n\n  let bestCategory = 'Government';\n  let bestScore = -1;\n  for (const [name, words] of Object.entries(categories)) {\n    const score = countMatches(text, words);\n    if (score > bestScore) {\n      bestScore = score;\n      bestCategory = name;\n    }\n  }\n\n  const importanceScore = countMatches(text, impactWords) + (headline.toLowerCase().includes('national') ? 2 : 0);\n\n  return {\n    json: {\n      headline,\n      category: bestCategory,\n      summary: makeSummary(description),\n      importanceScore,\n    },\n  };\n});"
+      },
+      "id": "a8ff10ea-cd17-4767-b624-20cd0388523f",
+      "name": "Categorize and Summarize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "importanceScore",
+              "order": "descending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "22e0f427-8806-4d17-b43e-6b07f3cc34cf",
+      "name": "Rank by Importance",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds one neatly organized report: Top 5 first, then all news grouped by category.\nconst items = $input.all().map((i) => i.json);\nconst order = ['Technology', 'Education', 'Business', 'Sports', 'Government'];\nconst today = $now.toFormat('cccc, dd LLLL yyyy');\n\nconst topStories = items.slice(0, 5).map((n, idx) => ({\n  rank: idx + 1,\n  headline: n.headline,\n  category: n.category,\n  summary: n.summary,\n}));\n\nconst lines = [];\nlines.push('DAILY NEWS REPORT - ' + today);\nlines.push('==========================================');\nlines.push('');\nlines.push('TOP 5 MOST IMPORTANT UPDATES');\nlines.push('------------------------------------------');\nfor (const s of topStories) {\n  lines.push(s.rank + '. ' + s.headline + ' [' + s.category + ']');\n  lines.push('   ' + s.summary);\n}\n\nconst byCategory = {};\nfor (const cat of order) {\n  const list = items.filter((n) => n.category === cat);\n  byCategory[cat] = list.map((n) => ({ headline: n.headline, summary: n.summary }));\n  if (list.length === 0) continue;\n  lines.push('');\n  lines.push(cat.toUpperCase() + ' (' + list.length + ')');\n  lines.push('------------------------------------------');\n  for (const n of list) {\n    lines.push('- ' + n.headline);\n    lines.push('  ' + n.summary);\n  }\n}\n\nlines.push('');\nlines.push('Total stories: ' + items.length);\n\nreturn [{\n  json: {\n    reportDate: today,\n    report: lines.join('\\n'),\n    topStories,\n    newsByCategory: byCategory,\n    totalStories: items.length,\n  },\n}];"
+      },
+      "id": "d319752d-1430-4908-a34b-5fd047fb463a",
+      "name": "Build Daily News Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Sample News Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample News Data": {
+      "main": [
+        [
+          {
+            "node": "Categorize and Summarize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Categorize and Summarize": {
+      "main": [
+        [
+          {
+            "node": "Rank by Importance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank by Importance": {
+      "main": [
+        [
+          {
+            "node": "Build Daily News Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "52414237-1712-497b-bb24-ee1593f440cc",
+  "meta": {
+    "instanceId": "c9d1a13be85df3ce7b72246547e8a19775d6814825c745e23f5afca0f7241798"
+  },
+  "nodeGroups": [],
+  "id": "IZLzPpASlQ4CUMqj",
+  "tags": []
+}
